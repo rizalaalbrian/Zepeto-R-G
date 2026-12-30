@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZEPETO R/G</title>
+<style>
+*{margin:0;box-sizing:border-box}
+body{overflow:hidden;font-family:Arial;background:#91c9ed}
+canvas{display:block}
+#title{position:absolute;top:18px;left:18px;color:white;font-size:24px;font-weight:bold;text-shadow:0 2px 5px #333}
+#info{position:absolute;top:52px;left:20px;color:white}
+#joy{position:absolute;bottom:35px;left:30px;width:125px;height:125px;border-radius:50%;background:#ffffff55;border:2px solid white;touch-action:none}
+#stick{position:absolute;width:48px;height:48px;left:36px;top:36px;border-radius:50%;background:white}
+#hint{position:absolute;bottom:15px;right:20px;color:white}
+</style>
+</head>
+<body>
+<div id="title">ZEPETO R/G</div>
+<div id="info">Virtual World • Explore</div>
+<div id="joy"><div id="stick"></div></div>
+<div id="hint">Geser joystick untuk berjalan</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x91c9ed);
+scene.fog=new THREE.Fog(0x91c9ed,20,65);
+
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,1000);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x557755,2));
+const sun=new THREE.DirectionalLight(0xffffff,2);
+sun.position.set(5,12,8);
+sun.castShadow=true;
+scene.add(sun);
+
+const ground=new THREE.Mesh(
+new THREE.PlaneGeometry(200,200),
+new THREE.MeshStandardMaterial({color:0x64ad69})
+);
+ground.rotation.x=-Math.PI/2;
+ground.receiveShadow=true;
+scene.add(ground);
+
+const road=new THREE.Mesh(
+new THREE.PlaneGeometry(8,100),
+new THREE.MeshStandardMaterial({color:0x555b65})
+);
+road.rotation.x=-Math.PI/2;
+road.position.set(0,.02,0);
+scene.add(road);
+
+function box(x,y,z,sx,sy,sz,color){
+const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),
+new THREE.MeshStandardMaterial({color}));
+m.position.set(x,y,z);
+m.castShadow=true;
+m.receiveShadow=true;
+scene.add(m);
+return m;
+}
+
+// Kota dan rumah
+for(let i=0;i<14;i++){
+let x=(i%2?1:-1)*(8+Math.random()*13);
+let z=-i*5+20;
+let h=4+Math.random()*9;
+box(x,h/2,z,5,h,5,
+[0xf1b7a5,0xf3d58a,0xb9d9ef,0xd4b8e8][i%4]);
+box(x,h+.3,z,5.5,.5,5.5,0x754b43);
+}
+
+// Pepohonan
+for(let i=0;i<35;i++){
+let x=(Math.random()-.5)*65;
+let z=(Math.random()-.5)*90;
+if(Math.abs(x)<6)continue;
+box(x,.8,z,.5,1.6,.5,0x805333);
+let tree=new THREE.Mesh(
+new THREE.SphereGeometry(1.5,12,10),
+new THREE.MeshStandardMaterial({color:0x258044})
+);
+tree.position.set(x,2.4,z);
+scene.add(tree);
+}
+
+// Avatar
+const player=new THREE.Group();
+scene.add(player);
+
+const skin=new THREE.MeshStandardMaterial({color:0xf0c39c});
+const shirt=new THREE.MeshStandardMaterial({color:0x292f49});
+const pants=new THREE.MeshStandardMaterial({color:0x20283b});
+
+function part(parent,geo,mat,x,y,z){
+let m=new THREE.Mesh(geo,mat);
+m.position.set(x,y,z);
+m.castShadow=true;
+parent.add(m);
+return m;
+}
+
+part(player,new THREE.BoxGeometry(.8,1,.4),shirt,0,1.55,0);
+part(player,new THREE.SphereGeometry(.32,24,20),skin,0,2.35,0);
+part(player,new THREE.BoxGeometry(.85,.13,.44),pants,0,1.05,0);
+const legs=[];
+for(let x of [-.22,.22]){
+legs.push(part(player,new THREE.BoxGeometry(.28,.85,.3),pants,x,.48,0));
+}
+for(let x of [-.52,.52]){
+part(player,new THREE.BoxGeometry(.22,.85,.22),skin,x,1.55,0);
+}
+player.position.set(0,0,5);
+
+// Kamera
+camera.position.set(0,4,11);
+let moveX=0,moveY=0;
+let target=new THREE.Vector3();
+
+function animate(){
+requestAnimationFrame(animate);
+player.position.x+=moveX*.09;
+player.position.z+=moveY*.09;
+player.position.x=THREE.MathUtils.clamp(player.position.x,-30,30);
+player.position.z=THREE.MathUtils.clamp(player.position.z,-35,35);
+
+if(Math.abs(moveX)+Math.abs(moveY)>.1){
+player.rotation.y=Math.atan2(moveX,moveY);
+legs.forEach((l,i)=>l.rotation.x=Math.sin(Date.now()*.012+i*Math.PI)*.45);
+}else{
+legs.forEach(l=>l.rotation.x=0);
+}
+
+target.set(player.position.x,2,player.position.z);
+camera.position.lerp(new THREE.Vector3(
+player.position.x,
+player.position.y+4,
+player.position.z+9
+),.08);
+camera.lookAt(target);
+renderer.render(scene,camera);
+}
+animate();
+
+// Joystick HP
+const joy=document.getElementById('joy');
+const stick=document.getElementById('stick');
+let active=false;
+function control(e){
+const r=joy.getBoundingClientRect();
+let x=e.clientX-r.left-r.width/2;
+let y=e.clientY-r.top-r.height/2;
+const d=Math.hypot(x,y);
+if(d>38){x=x/d*38;y=y/d*38}
+stick.style.transform=`translate(${x}px,${y}px)`;
+moveX=x/38;
+moveY=y/38;
+}
+joy.addEventListener('pointerdown',e=>{
+active=true;joy.setPointerCapture(e.pointerId);control(e);
+});
+joy.addEventListener('pointermove',e=>{if(active)control(e)});
+function stop(){
+active=false;moveX=0;moveY=0;
+stick.style.transform='translate(0,0)';
+}
+joy.addEventListener('pointerup',stop);
+joy.addEventListener('pointercancel',stop);
+
+onresize=()=>{
+camera.aspect=innerWidth/innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(innerWidth,innerHeight);
+};
+</script>
+</body>
+</html>
