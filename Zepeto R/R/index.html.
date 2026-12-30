@@ -1,0 +1,149 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>NEON STRIKE</title>
+<style>
+body{margin:0;background:#101827;color:white;text-align:center;font-family:Arial}
+h2{color:#50e3c2}
+canvas{width:95%;max-width:700px;background:#172b40;border:2px solid #50e3c2;border-radius:12px;touch-action:none}
+button{background:#315477;color:white;border:0;border-radius:12px;padding:15px;font-size:20px;margin:4px;touch-action:none}
+.fire{background:#e53950;padding:25px;border-radius:50%}
+#controls{display:flex;justify-content:space-around;align-items:center;margin:12px}
+</style>
+</head>
+<body>
+<h2>🔫 NEON STRIKE</h2>
+<p>❤️ Nyawa: <span id="hp">3</span> | ⭐ Skor: <span id="score">0</span></p>
+<canvas id="game" width="600" height="400"></canvas>
+<div id="controls">
+<div>
+<button id="up">⬆️</button><br>
+<button id="left">⬅️</button>
+<button id="down">⬇️</button>
+<button id="right">➡️</button>
+</div>
+<button class="fire" id="fire">🔥<br>TEMBAK</button>
+</div>
+<button onclick="reset()">ULANGI GAME</button>
+<p id="msg">Lawan semua musuh!</p>
+<script>
+const c=document.getElementById("game");
+const ctx=c.getContext("2d");
+let player,enemies,bullets,score,hp,gameover,keys={};
+function reset(){
+player={x:300,y:200};
+enemies=[];bullets=[];score=0;hp=3;
+gameover=false;
+document.getElementById("msg").textContent="Ayo tembak musuh!";
+update();
+}
+function update(){
+document.getElementById("hp").textContent=hp;
+document.getElementById("score").textContent=score;
+}
+["up","down","left","right","fire"].forEach(k=>{
+let b=document.getElementById(k);
+b.onpointerdown=e=>{e.preventDefault();keys[k]=true};
+b.onpointerup=b.onpointerleave=b.onpointercancel=e=>{keys[k]=false};
+});
+document.onkeydown=e=>{
+let k=e.key.toLowerCase();
+if(k==="w"||k==="arrowup")keys.up=true;
+if(k==="s"||k==="arrowdown")keys.down=true;
+if(k==="a"||k==="arrowleft")keys.left=true;
+if(k==="d"||k==="arrowright")keys.right=true;
+if(k===" ")keys.fire=true;
+};
+document.onkeyup=e=>{
+let k=e.key.toLowerCase();
+if(k==="w"||k==="arrowup")keys.up=false;
+if(k==="s"||k==="arrowdown")keys.down=false;
+if(k==="a"||k==="arrowleft")keys.left=false;
+if(k==="d"||k==="arrowright")keys.right=false;
+if(k===" ")keys.fire=false;
+};
+let timer=0,shot=0;
+function enemy(){
+let a=Math.random()*Math.PI*2;
+enemies.push({x:300+Math.cos(a)*330,y:200+Math.sin(a)*230});
+}
+function loop(){
+ctx.clearRect(0,0,600,400);
+ctx.fillStyle="#172b40";
+ctx.fillRect(0,0,600,400);
+ctx.strokeStyle="#29445e";
+for(let x=0;x<600;x+=30){
+ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,400);ctx.stroke();
+}
+for(let y=0;y<400;y+=30){
+ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(600,y);ctx.stroke();
+}
+if(!gameover){
+if(keys.up)player.y-=3;
+if(keys.down)player.y+=3;
+if(keys.left)player.x-=3;
+if(keys.right)player.x+=3;
+player.x=Math.max(15,Math.min(585,player.x));
+player.y=Math.max(15,Math.min(385,player.y));
+timer++;
+if(timer>75){enemy();timer=0;}
+if(keys.fire&&shot<=0&&enemies.length){
+let e=enemies.reduce((a,b)=>
+Math.hypot(a.x-player.x,a.y-player.y)<
+Math.hypot(b.x-player.x,b.y-player.y)?a:b);
+let dx=e.x-player.x,dy=e.y-player.y;
+let d=Math.hypot(dx,dy);
+bullets.push({x:player.x,y:player.y,vx:dx/d*7,vy:dy/d*7});
+shot=12;
+}
+shot--;
+bullets.forEach(b=>{b.x+=b.vx;b.y+=b.vy});
+for(let b of bullets){
+for(let i=enemies.length-1;i>=0;i--){
+let e=enemies[i];
+if(Math.hypot(b.x-e.x,b.y-e.y)<17){
+enemies.splice(i,1);
+b.dead=true;score++;update();break;
+}
+}
+}
+bullets=bullets.filter(b=>!b.dead&&b.x>0&&b.x<600&&b.y>0&&b.y<400);
+enemies.forEach(e=>{
+let dx=player.x-e.x,dy=player.y-e.y;
+let d=Math.hypot(dx,dy)||1;
+e.x+=dx/d;e.y+=dy/d;
+});
+for(let i=enemies.length-1;i>=0;i--){
+let e=enemies[i];
+if(Math.hypot(e.x-player.x,e.y-player.y)<23){
+enemies.splice(i,1);hp--;update();
+if(hp<=0){
+gameover=true;
+document.getElementById("msg").textContent="GAME OVER! Skor: "+score;
+}
+}
+}
+}
+enemies.forEach(e=>{
+ctx.fillStyle="#ff435d";
+ctx.beginPath();ctx.arc(e.x,e.y,14,0,Math.PI*2);ctx.fill();
+});
+bullets.forEach(b=>{
+ctx.fillStyle="#ffe66d";
+ctx.beginPath();ctx.arc(b.x,b.y,5,0,Math.PI*2);ctx.fill();
+});
+ctx.fillStyle="#50e3c2";
+ctx.beginPath();ctx.arc(player.x,player.y,15,0,Math.PI*2);ctx.fill();
+if(gameover){
+ctx.fillStyle="white";ctx.font="bold 35px Arial";
+ctx.textAlign="center";ctx.fillText("GAME OVER",300,200);
+}
+requestAnimationFrame(loop);
+}
+reset();loop();
+</script>
+</body>
+</html>
